@@ -19,6 +19,11 @@ const io = new Server(httpServer, {
 // Serve static build files if dist exists
 app.use(express.static(path.join(__dirname, 'dist')));
 
+// Server Healthcheck Route
+app.get('/', (req, res) => {
+  res.send('🚀 2-Player FPS Socket.io Server is Live & Healthy!');
+});
+
 // 2-Player Multiplayer Room Matchmaking State
 const rooms = new Map();
 let waitingRoomId = null;
