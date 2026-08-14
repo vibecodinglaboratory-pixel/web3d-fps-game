@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tactical Realistic 3D Shooting Range</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <!-- Canvas for Three.js -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ADS Depth-of-Field / Peripheral Blur Effect Overlay -->
+  <div id="ads-blur-overlay" class="ads-blur"></div>
+
+  <!-- Pointer Lock Click-to-Play Overlay -->
+  <div id="blocker">
+    <div id="instructions">
+      <div class="logo">FORTRESS FPS</div>
+      <div class="subtitle">REALISTIC TACTICAL SHOOTING RANGE</div>
+      <div class="start-btn">SINGLEPLAYER (CLICK TO START)</div>
+
+      <!-- 2-Player Multiplayer Matchmaking Panel -->
+      <div class="multiplayer-panel">
+        <button class="multi-btn" onclick="event.stopPropagation(); window.gameNetwork.findMatch();">🎮 2인 빠른 매칭 (QUICK MATCH)</button>
+        <button class="multi-btn sec" onclick="event.stopPropagation(); window.gameNetwork.openCreateRoomModal();">🏠 방 만들기 (CREATE ROOM)</button>
+        <button class="multi-btn code" onclick="event.stopPropagation(); window.gameNetwork.openJoinRoomModal();">🔑 방 코드 입력하여 입장 (JOIN BY CODE)</button>
+      </div>
+      <div class="controls-guide">
+        <div class="guide-item"><span>WASD</span> Move</div>
+        <div class="guide-item"><span>Shift</span> Walk (-50% Speed)</div>
+        <div class="guide-item"><span>Space</span> Jump</div>
+        <div class="guide-item"><span>Left Click</span> Shoot / Knife Attack</div>
+        <div class="guide-item"><span>Right Click</span> Toggle ADS (Zoom)</div>
+        <div class="guide-item"><span>R</span> Reload</div>
+        <div class="guide-item"><span>1, 2, 3</span> Switch Weapons</div>
+        <div class="guide-item"><span>B</span> Open Shop</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fixed Absolute Screen Center Crosshair -->
+  <div id="crosshair">
+    <div class="ch-dot"></div>
+    <div class="ch-line ch-top"></div>
+    <div class="ch-line ch-bottom"></div>
+    <div class="ch-line ch-left"></div>
+    <div class="ch-line ch-right"></div>
+  </div>
+
+  <!-- Hit Marker Indicator -->
+  <div id="hitmarker">
+    <div class="hm-line hm-tl"></div>
+    <div class="hm-line hm-tr"></div>
+    <div class="hm-line hm-bl"></div>
+    <div class="hm-line hm-br"></div>
+  </div>
+
+  <!-- Floating Damage Text Container -->
+  <div id="damage-container"></div>
+
+  <!-- Kill Feed Banner Overlay -->
+  <div id="kill-feed-container"></div>
+
+  <!-- In-Game HUD Overlay -->
+  <div id="hud">
+    <!-- Top-Left: Mode & Stats -->
+    <div class="hud-panel top-left">
+      <div class="mode-badge"><span class="pulse-dot"></span> VALORANT ASCENT MAP</div>
+      <div class="bot-counter">ACTIVE BOTS: <span id="active-bot-count">15</span> / 15</div>
+      <div class="score-badge">ELIMINATIONS: <span id="kill-score-count">0</span></div>
+    </div>
+
+    <!-- Top-Right: Speedometer / B-Hop Badge & Buffs -->
+    <div class="hud-panel top-right">
+      <div id="bhop-speed-badge" class="buff-badge bhop">⚡ SPEED: <span id="speedometer-val">10.0</span> m/s <span id="bhop-chain-val" class="bhop-count hidden">| BHOP x1</span></div>
+      <div id="speed-buff-badge" class="buff-badge hidden">⚡ KNIFE SPEED +25%</div>
+      <div id="walk-badge" class="buff-badge walk hidden">🚶 WALK MODE</div>
+    </div>
+
+    <!-- Bottom-Left: Player Health -->
+    <div class="hud-panel bottom-left">
+      <div class="stat-label">HEALTH</div>
+      <div class="hp-bar-container">
+        <div id="hp-bar-fill" class="hp-bar-fill" style="width: 100%;"></div>
+      </div>
+      <div class="hp-text"><span id="hp-value">300</span> <span class="hp-max">/ 300</span></div>
+    </div>
+
+    <!-- Bottom-Center: Weapon Inventory Slots -->
+    <div class="hud-panel bottom-center">
+      <div id="slot-1" class="weapon-slot">
+        <div class="slot-key">1</div>
+        <div class="slot-type">PRIMARY</div>
+        <div id="slot-1-name" class="slot-name">EMPTY</div>
+      </div>
+      <div id="slot-2" class="weapon-slot">
+        <div class="slot-key">2</div>
+        <div class="slot-type">SECONDARY</div>
+        <div id="slot-2-name" class="slot-name">PISTOL</div>
+      </div>
+      <div id="slot-3" class="weapon-slot active">
+        <div class="slot-key">3</div>
+        <div class="slot-type">MELEE</div>
+        <div id="slot-3-name" class="slot-name">KNIFE</div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right: Ammo Counter -->
+    <div class="hud-panel bottom-right">
+      <div class="weapon-status">
+        <div id="current-weapon-display" class="weapon-display-name">KNIFE</div>
+        <div id="reload-indicator" class="reload-indicator hidden">RELOADING...</div>
+      </div>
+      <div id="ammo-container" class="ammo-container hidden">
+        <div id="mag-ammo" class="mag-ammo">12</div>
+        <div class="ammo-slash">/</div>
+        <div id="reserve-ammo" class="reserve-ammo">36</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop Pop-up Overlay (Key B) -->
+  <div id="shop-modal" class="modal-overlay hidden">
+    <div class="shop-card-window">
+      <div class="shop-header">
+        <div class="shop-title">ARMORY SHOP</div>
+        <div class="shop-subtitle">Press [ B ] to close</div>
+        <button id="shop-close-btn" class="close-btn">&times;</button>
+      </div>
+
+      <div class="shop-grid">
+        <!-- Secondary Weapons Category -->
+        <div class="shop-category">
+          <div class="category-header">SECONDARY WEAPONS</div>
+          <div class="weapon-cards-row">
+            <!-- Pistol Card -->
+            <div class="shop-item-card" data-weapon="Pistol">
+              <div class="card-tag">PISTOL</div>
+              <div class="card-name">Pistol (GLOCK 30S .45 AUTO)</div>
+              <div class="card-desc">Semi-Auto | .45 Auto Caliber | Compact Precision</div>
+              <div class="card-stats">
+                <div class="stat-row"><span>Head Damage</span><span class="val highlight">100</span></div>
+                <div class="stat-row"><span>Body / Leg Dmg</span><span class="val">50 / 35</span></div>
+                <div class="stat-row"><span>Mag / Reserve</span><span class="val">12 / 36</span></div>
+                <div class="stat-row"><span>ADS Support</span><span class="val yes">YES</span></div>
+              </div>
+              <button class="buy-btn" onclick="window.gameShop.buyWeapon('Pistol')">EQUIP SECONDARY</button>
+            </div>
+
+            <!-- Shorty Card -->
+            <div class="shop-item-card" data-weapon="Shorty">
+              <div class="card-tag">SHORTY</div>
+              <div class="card-name">Shorty (쇼티)</div>
+              <div class="card-desc">Mini Shotgun | 12 Pellets | Lethal Close</div>
+              <div class="card-stats">
+                <div class="stat-row"><span>Pellet Dmg (Close)</span><span class="val highlight">15 x 12</span></div>
+                <div class="stat-row"><span>Pellet Dmg (Long)</span><span class="val">3 x 12</span></div>
+                <div class="stat-row"><span>Mag / Reserve</span><span class="val">2 / 6</span></div>
+                <div class="stat-row"><span>ADS Support</span><span class="val no">NO</span></div>
+              </div>
+              <button class="buy-btn" onclick="window.gameShop.buyWeapon('Shorty')">EQUIP SECONDARY</button>
+            </div>
+
+            <!-- Frenzy Card -->
+            <div class="shop-item-card" data-weapon="Frenzy">
+              <div class="card-tag">FRENZY</div>
+              <div class="card-name">Frenzy (프렌지)</div>
+              <div class="card-desc">Full-Auto Pistol | High Rate of Fire</div>
+              <div class="card-stats">
+                <div class="stat-row"><span>Head Damage</span><span class="val highlight">50</span></div>
+                <div class="stat-row"><span>Body / Leg Dmg</span><span class="val">30 / 20</span></div>
+                <div class="stat-row"><span>Mag / Reserve</span><span class="val">15 / 45</span></div>
+                <div class="stat-row"><span>ADS Support</span><span class="val no">NO</span></div>
+              </div>
+              <button class="buy-btn" onclick="window.gameShop.buyWeapon('Frenzy')">EQUIP SECONDARY</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Weapons Category -->
+        <div class="shop-category">
+          <div class="category-header">PRIMARY WEAPONS</div>
+          <div class="weapon-cards-row">
+            <!-- Vandal Card -->
+            <div class="shop-item-card" data-weapon="Vandal">
+              <div class="card-tag primary">VANDAL</div>
+              <div class="card-name">Vandal (밴달 AK)</div>
+              <div class="card-desc">Full-Auto Rifle | 1-Tap Headshot | Heavy Recoil</div>
+              <div class="card-stats">
+                <div class="stat-row"><span>Head Damage</span><span class="val highlight">300 (1-TAP)</span></div>
+                <div class="stat-row"><span>Body / Leg Dmg</span><span class="val">70 / 30</span></div>
+                <div class="stat-row"><span>Mag / Reserve</span><span class="val">25 / 50</span></div>
+                <div class="stat-row"><span>ADS Support</span><span class="val yes">YES</span></div>
+              </div>
+              <button class="buy-btn primary" onclick="window.gameShop.buyWeapon('Vandal')">EQUIP PRIMARY</button>
+            </div>
+
+            <!-- Phantom Card -->
+            <div class="shop-item-card" data-weapon="Phantom">
+              <div class="card-tag primary">PHANTOM</div>
+              <div class="card-name">Phantom (팬텀 M4)</div>
+              <div class="card-desc">Full-Auto Rifle | Fast Fire Rate | Low Recoil</div>
+              <div class="card-stats">
+                <div class="stat-row"><span>Head Damage</span><span class="val highlight">200</span></div>
+                <div class="stat-row"><span>Body / Leg Dmg</span><span class="val">50 / 25</span></div>
+                <div class="stat-row"><span>Mag / Reserve</span><span class="val">30 / 60</span></div>
+                <div class="stat-row"><span>ADS Support</span><span class="val yes">YES</span></div>
+              </div>
+              <button class="buy-btn primary" onclick="window.gameShop.buyWeapon('Phantom')">EQUIP PRIMARY</button>
+            </div>
+
+            <!-- Shotgun Card -->
+            <div class="shop-item-card" data-weapon="Shotgun">
+              <div class="card-tag primary">SHOTGUN</div>
+              <div class="card-name">Shotgun (샷건)</div>
+              <div class="card-desc">Heavy Shotgun | 25 Pellets | No Recoil</div>
+              <div class="card-stats">
+                <div class="stat-row"><span>Pellet Dmg (Close)</span><span class="val highlight">20 x 25</span></div>
+                <div class="stat-row"><span>Pellet Dmg (Long)</span><span class="val">3 x 25</span></div>
+                <div class="stat-row"><span>Mag / Reserve</span><span class="val">5 / 15</span></div>
+                <div class="stat-row"><span>Reload Delay</span><span class="val">1s / Shell</span></div>
+              </div>
+              <button class="buy-btn primary" onclick="window.gameShop.buyWeapon('Shotgun')">EQUIP PRIMARY</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  <!-- Custom Room Code Entry Modal -->
+  <div id="room-code-modal" class="modal-overlay hidden" onclick="event.stopPropagation();">
+    <div class="modal-card room-modal-card">
+      <div class="modal-title">🏠 커스텀 방 (CUSTOM ROOM)</div>
+
+      <!-- Create Room View -->
+      <div id="create-room-view" class="room-view hidden">
+        <div class="room-info-label">생성된 방 코드 (초대할 친구에게 전달):</div>
+        <div class="room-code-display"><span id="display-room-code">ROOM_XXXX</span></div>
+        <button class="copy-btn" onclick="window.gameNetwork.copyRoomCode();">📋 방 코드 복사 (COPY CODE)</button>
+        <div class="waiting-subtext"><span class="pulse-dot"></span> 상대 플레이어 접속 대기 중...</div>
+      </div>
+
+      <!-- Join Room View -->
+      <div id="join-room-view" class="room-view hidden">
+        <div class="room-info-label">입장할 방 코드를 입력하세요:</div>
+        <input type="text" id="join-code-input" class="room-input" placeholder="예: ROOM_1234" maxlength="12">
+        <button class="join-submit-btn" onclick="window.gameNetwork.submitJoinCode();">🚀 방 입장하기 (JOIN ROOM)</button>
+      </div>
+
+      <button class="close-modal-btn" onclick="window.gameNetwork.closeRoomModal();">취소 / 닫기 (CANCEL)</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
